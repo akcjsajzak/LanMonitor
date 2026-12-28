@@ -1,0 +1,31 @@
+{% import "_macros.html" as ui %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "historyCacheSize": 0}'>
+<title>{% if review_count %}({{ review_count }}) {% endif %}{% block title %}LanMonitor{% endblock %}</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="/">LanMonitor</a>
+    <nav aria-label="Main">
+      {% for path, name in (("/", "Changes"), ("/devices", "Devices"), ("/services", "Services"), ("/risks", "Risks"), ("/scans", "Scans"), ("/settings", "Settings")) %}
+      {% set here = request.url.path == path or (path != "/" and request.url.path.startswith(path)) %}
+      <a href="{{ path }}"{% if here %} aria-current="page"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </nav>
+    {% include "_status.html" %}
+  </div>
+</header>
+<main class="wrap">
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

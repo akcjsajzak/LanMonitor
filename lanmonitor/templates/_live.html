@@ -1,0 +1,104 @@
+{% import "_macros.html" as ui %}
+{% macro card(event) %}
+<li class="card">
+  <div class="card-body">
+    <p class="card-title">{% if event.severity and event.kind == "finding" %}{{ ui.severity(event.severity) }} {% endif %}{{ event.summary }}</p>
+    <p class="dim">
+      {% if event.device_id %}<a href="/devices/{{ event.device_id }}">{{ event.label }}</a>
+      {% if event.kind == "device_new" %} · <span class="mono">{{ event.mac or "no MAC" }}</span>
+      · {% if event.ports %}open: <span class="mono">{{ event.ports }}</span>{% elif event.last_port_scan %}no open ports found{% else %}not port-scanned yet{% endif %}
+      {% endif %} · {% endif %}{{ ui.when(event.at) }}
+    </p>
+  </div>
+  <div class="card-actions">
+    {% if event.kind == "device_new" and not event.known %}
+    <form method="post" action="/devices/{{ event.device_id }}/known" hx-post="/devices/{{ event.device_id }}/known" hx-target="#live" hx-swap="outerHTML">
+      <input name="name" id="name-{{ event.id }}" maxlength="100" placeholder="Name (optional)" aria-label="Name for {{ event.label }}" autocomplete="off">
+      <button class="primary">Mark as known</button>
+    </form>
+    {% elif event.kind == "baseline" %}
+    <a class="button primary" href="/devices?show=unknown">Check the list</a>
+    {% elif event.kind == "scan_knockout" and event.scan_mode == "full" %}
+    <form method="post" action="/devices/{{ event.device_id }}/mode" hx-post="/devices/{{ event.device_id }}/mode" hx-target="#live" hx-swap="outerHTML">
+      <button class="primary" name="mode" value="ports">Exclude from vulnerability scans</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/events/{{ event.id }}/dismiss" hx-post="/events/{{ event.id }}/dismiss" hx-target="#live" hx-swap="outerHTML">
+      <button class="quiet">Dismiss</button>
+    </form>
+  </div>
+</li>
+{% endmacro %}
+{% if partial %}<title>{% if review_count %}({{ review_count }}) {% endif %}Changes · LanMonitor</title>{% endif %}
+<div id="live" hx-get="/live" hx-trigger="every 15s" hx-swap="outerHTML">
+
+{% set last = status.last_discovery %}
+{% if last and last.status == "failed" %}
+<div class="notice bad" role="alert">
+  <p><strong>Discovery is failing, so this page may be out of date.</strong> {{ last.summary }}</p>
+</div>
+{% endif %}
+
+<dl class="stats">
+  <a href="/devices?show=online"><dt>Online now</dt><dd>{{ online }}<small> of {{ total }}</small></dd></a>
+  <a href="/devices?show=unknown"><dt>Unknown devices</dt><dd>{{ unknown }}</dd></a>
+  <a href="/services"><dt>Open ports</dt><dd>{{ open_ports }}</dd></a>
+  <a href="/risks"><dt>Risks</dt>
+    <dd class="sev-counts">
+      {% for level, number in severities.items() if number %}<span>{{ number }}{{ ui.severity(level) }}</span>{% else %}0{% endfor %}
+    </dd></a>
+</dl>
+
+{% if fragile %}
+<section class="notice" aria-label="Fragile devices">
+  <p><strong>These could react badly to vulnerability scripts.</strong>
+  The next weekly scan is {{ next_weekly|upcoming }}. Decide before then whether to include them.</p>
+  <ul class="fragile">
+  {% for device in fragile %}
+    <li>
+      <span><a href="/devices/{{ device.id }}">{{ device.label }}</a> <span class="dim">looks like a {{ device.looks_like }} (port {{ device.port }})</span></span>
+      <form method="post" action="/devices/{{ device.id }}/mode" hx-post="/devices/{{ device.id }}/mode" hx-target="#live" hx-swap="outerHTML">
+        <button name="mode" value="ports">Exclude</button>
+        <button name="mode" value="full" class="quiet">Keep scanning</button>
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section>
+  <div class="section-head">
+    <h1>To review{% if review %} <span class="count">{{ review|length }}</span>{% endif %}</h1>
+    {% if review|length > 1 %}
+    <form method="post" action="/events/dismiss-all" hx-post="/events/dismiss-all" hx-target="#live" hx-swap="outerHTML">
+      <input type="hidden" name="up_to" value="{{ review[0].id }}">
+      <button class="quiet" name="low" value="0">Dismiss all</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if review %}
+  <ul class="cards">{% for event in review %}{{ card(event) }}{% endfor %}</ul>
+  {% elif not total %}
+  <p class="empty">Looking for devices. The first results show up here in a few seconds.</p>
+  {% else %}
+  <p class="empty">Nothing new. The next port scan is {{ next_nightly|upcoming }}.</p>
+  {% endif %}
+
+  {% if review_low %}
+  <details id="low-priority">
+    <summary>Probably noise <span class="count">{{ review_low|length }}</span> <span class="dim">private MAC addresses and short-lived high ports</span></summary>
+    <form method="post" action="/events/dismiss-all" hx-post="/events/dismiss-all" hx-target="#live" hx-swap="outerHTML">
+      <input type="hidden" name="up_to" value="{{ review_low[0].id }}">
+      <button class="quiet" name="low" value="1">Dismiss these {{ review_low|length }}</button>
+    </form>
+    <ul class="cards">{% for event in review_low %}{{ card(event) }}{% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Recent activity</h2>
+  {% if activity %}{{ ui.activity(activity) }}{% else %}<p class="empty">Nothing recorded yet.</p>{% endif %}
+</section>
+</div>

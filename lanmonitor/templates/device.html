@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ device.label }} · LanMonitor{% endblock %}
+{% block main %}
+{% if error %}<div class="notice bad" role="alert"><p>{{ error }}</p></div>{% endif %}
+<div class="section-head">
+  <div>
+    <h1>{{ ui.online(device) }}{{ device.label }}
+      {% if not device.known %}<span class="tag tag-warn">unknown</span>{% endif %}
+      {% if device.is_self %}<span class="tag">this scanner</span>{% endif %}</h1>
+    <p class="dim">
+      <span class="mono">{{ device.ip or "no address" }}</span>
+      {% if device.mac %} · <span class="mono">{{ device.mac }}</span>{% endif %}
+      {% if device.vendor %} · {{ device.vendor }}{% elif device.private_mac %} · Private MAC{% endif %}
+      · first seen {{ ui.when(device.first_seen) }}{% if not device.online %} · last seen {{ ui.when(device.last_seen) }}{% endif %}
+    </p>
+  </div>
+  <form method="post" action="/devices/{{ device.id }}/{{ 'unknown' if device.known else 'known' }}">
+    <button{% if not device.known %} class="primary"{% endif %}>{{ "Mark as unknown" if device.known else "Mark as known" }}</button>
+  </form>
+</div>
+
+<div class="columns">
+<div>
+  {% if findings %}
+  <section>
+    <h2>Risks</h2>
+    <ul class="findings">
+    {% for finding in findings %}
+      <li{% if finding.dismissed %} class="dismissed"{% endif %}>
+        <p>{{ ui.severity(finding.severity) }} <strong>{{ finding.title }}</strong>{% if finding.port %} <span class="mono dim">{{ finding.port }}/{{ finding.proto }}</span>{% endif %}</p>
+        <p>{{ finding.detail }}</p>
+        {% if finding.fix %}<p><span class="dim">What to do:</span> {{ finding.fix }}</p>{% endif %}
+        {% if finding.dismissed %}
+        <form method="post" action="/findings/{{ finding.id }}/restore"><p class="dim">Dismissed{% if finding.note %}: {{ finding.note }}{% endif %} <button class="link">Undo</button></p></form>
+        {% else %}
+        <form class="inline" method="post" action="/findings/{{ finding.id }}/dismiss">
+          <input name="note" placeholder="Why it's fine (optional)" aria-label="Reason for dismissing" maxlength="500" autocomplete="off"><button class="quiet">Dismiss</button>
+        </form>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Open ports <span class="count">{{ open|length }}</span></h2>
+    {% if open %}
+    <div class="table"><table>
+      <thead><tr><th>Port</th><th>Service</th><th>Open since</th><th class="wide-only">Last confirmed</th></tr></thead>
+      <tbody>
+      {% for service in open %}
+      <tr><td>{{ ui.port(service, device.ip) }}</td><td>{{ ui.software(service) }}</td><td>{{ ui.when(service.first_seen) }}</td><td class="wide-only">{{ ui.when(service.last_seen) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="empty">{{ "No open ports found." if device.last_port_scan else "Not port-scanned yet." }}</p>
+    {% endif %}
+    {% if closed %}
+    <details><summary>Closed ports <span class="count">{{ closed|length }}</span></summary>
+      <div class="table"><table><thead><tr><th>Port</th><th>Service</th><th>First seen</th><th>Closed</th></tr></thead><tbody>
+      {% for service in closed %}
+      <tr><td class="mono">{{ service.port }}/{{ service.proto }}</td><td>{{ ui.software(service) }}</td><td>{{ ui.when(service.first_seen) }}</td><td>{{ ui.when(service.closed_at) }}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    </details>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>History</h2>
+    {{ ui.activity(events, show_device=False) }}
+  </section>
+</div>
+
+<aside>
+  <section class="panel">
+    <h2>Details</h2>
+    <form class="stack" method="post" action="/devices/{{ device.id }}">
+      <label>Name <input name="name" value="{{ device.name }}" maxlength="100" placeholder="{{ device.hostname }}" autocomplete="off"></label>
+      <label>Type
+        <select name="kind"><option value="">Not set</option>
+        {% for kind in KINDS %}<option{% if kind == device.kind %} selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+      <label>Notes <textarea name="notes" rows="3">{{ device.notes }}</textarea></label>
+      <label>Scheduled scans
+        <select name="scan_mode">{% for key, name in SCAN_MODES.items() %}<option value="{{ key }}"{% if key == device.scan_mode %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      {% if fragile and device.scan_mode == "full" %}<p class="hint">Looks like a {{ fragile }}. Some of them crash or print garbage during vulnerability scans.</p>{% endif %}
+      <button>Save</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Scan now</h2>
+    {% if active_scans %}
+    <ul class="plain">{% for scan in active_scans %}
+      <li>{{ PROFILES[scan.profile] }}: {{ ui.scan_status(scan) }}
+        <form class="inline" method="post" action="/scans/{{ scan.id }}/cancel"><button class="link">Stop</button></form></li>{% endfor %}</ul>
+    {% endif %}
+    <form class="stack" method="post" action="/devices/{{ device.id }}/scan">
+      <button name="profile" value="standard">Quick scan <span class="dim">1,000 common ports</span></button>
+      <button name="profile" value="deep">Full scan <span class="dim">all TCP, common UDP</span></button>
+      <button name="profile" value="vuln"{% if fragile or device.scan_mode != "full" %} data-confirm="{{ device.label }} {{ "looks like a " ~ fragile if fragile else "is excluded from vulnerability scans" }}. These scripts can crash it. Scan anyway?"{% endif %}>Vulnerability scan <span class="dim">active probes</span></button>
+    </form>
+    <p class="hint">Ports {{ ui.when(device.last_port_scan) }} · full {{ ui.when(device.last_deep_scan) }} · vulnerabilities {{ ui.when(device.last_vuln_scan) }}</p>
+    {% if scans %}
+    <details><summary>Past scans</summary><ul class="plain">
+      {% for scan in scans %}<li><a href="/scans/{{ scan.id }}">{{ PROFILES[scan.profile] }}</a> {{ ui.scan_status(scan) }} <span class="dim">{{ ui.when(scan.finished_at or scan.queued_at) }}</span></li>{% endfor %}
+    </ul></details>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Identity</h2>
+    <ul class="plain">
+    {% for mac in macs %}
+      <li><span class="mono">{{ mac.mac }}</span> <span class="dim">{{ ui.when(mac.last_seen) }}</span>
+      {% if macs|length > 1 %}<form class="inline" method="post" action="/devices/{{ device.id }}/detach"><button class="link" name="mac" value="{{ mac.mac }}" data-confirm="Detach {{ mac.mac }}? If it is seen again it becomes a separate device.">Detach</button></form>{% endif %}</li>
+    {% endfor %}
+    {% for address in addresses %}<li><span class="mono">{{ address.ip }}</span> <span class="dim">{{ ui.when(address.last_seen) }}</span></li>{% endfor %}
+    </ul>
+    {% if others %}
+    <details><summary>Same as another device?</summary>
+      <form class="stack" method="post" action="/devices/{{ device.id }}/merge">
+        <p class="hint">Use this when one phone or laptop shows up twice under different MACs. Its history moves to the device you pick. This cannot be undone.</p>
+        <select name="target" aria-label="Merge into">{% for other in others %}<option value="{{ other.id }}">{{ other.label }}{% if other.ip and other.ip not in other.label %} ({{ other.ip }}){% endif %}</option>{% endfor %}</select>
+        <button data-confirm="Merge {{ device.label }} into the selected device? This cannot be undone.">Merge into this device</button>
+      </form>
+    </details>
+    {% endif %}
+    <form method="post" action="/devices/{{ device.id }}/delete">
+      <button class="link danger" data-confirm="Delete {{ device.label }} and all its history? If it is still on the network it comes back as a new device.">Delete device</button>
+    </form>
+  </section>
+</aside>
+</div>
+{% endblock %}

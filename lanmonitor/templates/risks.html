@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Risks · LanMonitor{% endblock %}
+{% macro table(rows, dismissed) %}
+<div class="table"><table class="risks">
+  <thead><tr><th>Severity</th><th>What</th><th>Device</th><th>{{ "Reason" if dismissed else "Found" }}</th><th></th></tr></thead>
+  <tbody>
+  {% for finding in rows %}
+  <tr>
+    <td>{{ ui.severity(finding.severity) }}</td>
+    <td><strong>{{ finding.title }}</strong>{% if finding.port %} <span class="mono dim">{{ finding.port }}/{{ finding.proto }}</span>{% endif %}
+      {% if not dismissed %}<details><summary>Why, and what to do</summary><p>{{ finding.detail }}</p>{% if finding.fix %}<p>{{ finding.fix }}</p>{% endif %}</details>{% endif %}</td>
+    <td><a href="/devices/{{ finding.device_id }}">{{ finding.label }}</a></td>
+    <td>{% if dismissed %}{{ finding.note or "None given" }}{% else %}{{ ui.when(finding.first_seen) }}{% endif %}</td>
+    <td class="tight">
+      {% if dismissed %}
+      <form method="post" action="/findings/{{ finding.id }}/restore"><button class="quiet">Undo</button></form>
+      {% else %}
+      <details class="dismiss"><summary>Dismiss</summary>
+      <form class="stack" method="post" action="/findings/{{ finding.id }}/dismiss">
+        <input name="note" placeholder="Why it's fine (optional)" aria-label="Reason for dismissing" maxlength="500" autocomplete="off"><button>Dismiss</button>
+      </form></details>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+{% block main %}
+<h1>Risks {% if open %}<span class="count">{{ open|length }}</span>{% endif %}</h1>
+{% if open %}{{ table(open, False) }}{% else %}<p class="empty">No open risks.</p>{% endif %}
+{% if dismissed %}
+<details><summary>Dismissed <span class="count">{{ dismissed|length }}</span></summary>{{ table(dismissed, True) }}</details>
+{% endif %}
+{% endblock %}

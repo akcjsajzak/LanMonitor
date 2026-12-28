@@ -1,0 +1,14 @@
+<div class="status" id="status" hx-get="/status" hx-trigger="every 10s" hx-swap="outerHTML">
+{% set last = status.last_discovery %}
+{% if last and last.status == "failed" %}
+  <a class="status-bad" href="/scans">Discovery is failing</a>
+{% elif status.paused %}
+  <a class="status-warn" href="/scans">Scanning is paused</a>
+{% elif status.running or status.queued %}
+  <a href="/scans"><span class="pulse"></span>Scanning {{ status.running }}{% if status.queued %}, {{ status.queued }} waiting{% endif %}</a>
+{% elif last %}
+  <a href="/scans">Checked {{ last.finished_at|ago }}</a>
+{% else %}
+  <a href="/scans"><span class="pulse"></span>First discovery running</a>
+{% endif %}
+</div>

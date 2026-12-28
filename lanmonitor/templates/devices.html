@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Devices · LanMonitor{% endblock %}
+{% block main %}
+<div class="section-head">
+  <h1>Devices</h1>
+  <form class="search" method="get" action="/devices">
+    <input type="hidden" name="show" value="{{ show }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Name, IP, MAC, vendor…" aria-label="Search devices">
+    <button>Search</button>
+  </form>
+</div>
+<nav class="tabs" aria-label="Filter">
+  {% for key, (name, number) in counts.items() %}
+  <a href="/devices?show={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}"{% if key == show %} aria-current="page"{% endif %}>{{ name }} <span class="count">{{ number }}</span></a>
+  {% endfor %}
+</nav>
+{% if devices %}
+<form method="post" action="/devices/known">
+<div class="table">
+<table>
+  <thead><tr>
+    <th class="tight"><input type="checkbox" data-check-all aria-label="Select all"></th>
+    <th>Device</th><th class="wide-only">Address</th><th class="wide-only">MAC</th><th>Open ports</th><th>Risks</th><th class="wide-only">Last seen</th>
+  </tr></thead>
+  <tbody>
+  {% for device in devices %}
+  <tr{% if not device.online %} class="offline"{% endif %}>
+    <td class="tight">{% if not device.known %}<input type="checkbox" name="ids" value="{{ device.id }}" aria-label="Select {{ device.label }}">{% endif %}</td>
+    <td>
+      {{ ui.online(device) }}<a href="/devices/{{ device.id }}">{{ device.label }}</a>
+      {% if not device.known %}<span class="tag tag-warn">unknown</span>{% endif %}
+      {% if device.is_self %}<span class="tag">this scanner</span>{% endif %}
+      {% if device.scan_mode != "full" %}<span class="tag">{{ "no vuln scan" if device.scan_mode == "ports" else "presence only" }}</span>{% endif %}
+      <span class="dim block under-name mono narrow-only">{{ device.ip or "" }}</span>
+      <span class="dim block under-name">{{ [device.kind, device.vendor or ("Private MAC" if device.private_mac else "")]|select|join(" · ") }}</span>
+    </td>
+    <td class="mono wide-only">{{ device.ip or "" }}</td>
+    <td class="mono wide-only">{{ device.mac or "" }}</td>
+    <td class="mono">
+      {%- for service in device.ports[:6] %}<span title="{{ service.product or service.name }}">{{ service.port }}{% if service.proto == "udp" %}/udp{% endif %}</span>{{ ", " if not loop.last }}{% endfor %}
+      {%- if device.ports|length > 6 %} <span class="dim">+{{ device.ports|length - 6 }}</span>{% endif %}
+      {%- if not device.ports %}<span class="dim sans">{{ "none" if device.last_port_scan else "not scanned yet" }}</span>{% endif %}
+    </td>
+    <td>{% if device.risks %}{{ ui.severity(device.risks[0].severity) }}{% if device.risks|length > 1 %} <span class="dim">+{{ device.risks|length - 1 }}</span>{% endif %}{% endif %}</td>
+    <td class="wide-only">{{ ui.when(device.last_seen) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="below-table"><button class="primary" data-needs-check>Mark selected as known</button></p>
+</form>
+{% else %}
+<p class="empty">{% if q %}No device matches “{{ q }}”.{% else %}No devices here.{% endif %}</p>
+{% endif %}
+{% endblock %}

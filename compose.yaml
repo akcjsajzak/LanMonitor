@@ -1,0 +1,24 @@
+services:
+  lanmonitor:
+    build: .
+    container_name: lanmonitor
+    restart: unless-stopped
+    # Needed to see the LAN itself: behind Docker's own network there are no MAC addresses.
+    network_mode: host
+    environment:
+      LANMON_PORT: ${LANMON_PORT:-8080}
+      # Set to 127.0.0.1 when a reverse proxy on this machine is the only way in.
+      LANMON_HOST: ${LANMON_HOST:-0.0.0.0}
+    volumes:
+      - data:/data
+      # So that “03:00” on the Settings page means 03:00 where you live.
+      - /etc/localtime:/etc/localtime:ro
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    # Raw packets, used by nmap only. Do not add "no-new-privileges": it would stop nmap,
+    # which runs as an ordinary user, from picking up this one capability.
+    cap_add: [NET_RAW]
+
+volumes:
+  data:

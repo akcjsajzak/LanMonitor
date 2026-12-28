@@ -1,0 +1,43 @@
+{% macro severity(level) %}
+<span class="badge sev-{{ level }}"><svg viewBox="0 0 10 10" aria-hidden="true">
+{%- if level == "critical" %}<path d="M5 0l5 5-5 5-5-5z"/>
+{%- elif level == "high" %}<path d="M5 .5L10 9.5H0z"/>
+{%- elif level == "medium" %}<path d="M1 1h8v8H1z"/>
+{%- else %}<circle cx="5" cy="5" r="4"/>{% endif -%}
+</svg>{{ level }}</span>
+{% endmacro %}
+
+{% macro when(timestamp) %}
+{% if timestamp %}<time title="{{ timestamp|moment }}">{{ timestamp|ago }}</time>{% else %}never{% endif %}
+{% endmacro %}
+
+{% macro online(device) %}
+<span class="dot {{ 'on' if device.online else 'off' }}"></span><span class="sr">{{ "Online" if device.online else "Offline" }}</span>
+{% endmacro %}
+
+{% macro port(service, ip) %}
+{% set url = web_url(service, ip) %}
+{% if url %}<a class="mono" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ service.port }}/{{ service.proto }}</a>
+{% else %}<span class="mono">{{ service.port }}/{{ service.proto }}</span>{% endif %}
+{% endmacro %}
+
+{% macro software(service) %}
+{{ service.product or service.name or "unidentified" }}{% if service.version %} {{ service.version }}{% endif %}
+{% if service.product and service.name %} <span class="dim">{{ service.name }}{% if service.tunnel == "ssl" %} over TLS{% endif %}</span>{% endif %}
+{% endmacro %}
+
+{% macro scan_status(scan) %}
+<span class="state state-{{ scan.status }}">{{ scan.status }}</span>
+{% endmacro %}
+
+{% macro activity(events, show_device=True) %}
+<ol class="log">
+{% for event in events %}
+  <li>
+    <span class="log-when">{{ when(event.at) }}</span>
+    <span>{% if show_device and event.device_id %}<a href="/devices/{{ event.device_id }}">{{ event.label }}</a> · {% endif %}{{ event.summary }}
+    {% if event.severity and event.kind == "finding" %}{{ severity(event.severity) }}{% endif %}</span>
+  </li>
+{% endfor %}
+</ol>
+{% endmacro %}

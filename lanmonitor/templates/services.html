@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Services · LanMonitor{% endblock %}
+{% block main %}
+<div class="section-head">
+  <h1>Services</h1>
+  <form class="search" method="get" action="/services">
+    <input type="search" name="q" value="{{ q }}" placeholder="Port, software, device…" aria-label="Search services"><button>Search</button>
+  </form>
+</div>
+{% if groups %}
+<div class="table"><table>
+  <thead><tr><th>Port</th><th>Device</th><th>Software</th><th class="wide-only">Open since</th></tr></thead>
+  {% for group in groups %}
+  <tbody>
+  {% for entry in group.entries %}
+  <tr{% if not entry.online %} class="offline"{% endif %}>
+    {% if loop.first %}<th scope="rowgroup" rowspan="{{ group.entries|length }}"><span class="mono">{{ group.port }}/{{ group.proto }}</span> <span class="dim block">{{ group.name }}</span></th>{% endif %}
+    <td><a href="/devices/{{ entry.device_id }}">{{ entry.label }}</a></td>
+    <td>{{ entry.product or "unidentified" }}{% if entry.version %} {{ entry.version }}{% endif %}
+      {% set url = web_url(entry, entry.ip) %}{% if url %} <a class="dim" href="{{ url }}" target="_blank" rel="noopener noreferrer">open</a>{% endif %}</td>
+    <td class="wide-only">{{ ui.when(entry.first_seen) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="empty">{% if q %}Nothing matches “{{ q }}”.{% else %}No open ports found yet.{% endif %}</p>
+{% endif %}
+{% endblock %}

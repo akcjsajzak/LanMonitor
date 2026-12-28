@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Scans · LanMonitor{% endblock %}
+{% block main %}
+<div class="section-head">
+  <h1>Scans</h1>
+  <div class="buttons">
+    <form method="post" action="/scans/discover"><button>Look for devices now</button></form>
+    <form method="post" action="/scans/all">
+      <button name="profile" value="standard">Quick scan all</button>
+      <button name="profile" value="deep">Full scan all</button>
+      <button name="profile" value="vuln" data-confirm="Run vulnerability scripts against every online device that is not excluded? They can crash fragile devices.">Vulnerability scan all</button>
+    </form>
+  </div>
+</div>
+{% include "_scans.html" %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Scan {{ scan.id }} · LanMonitor{% endblock %}
+{% macro outputs(scripts) %}
+{% for name, script in scripts.items() if script.output %}
+<div class="output"><p class="mono dim">{{ name }}</p><pre>{{ script.output }}</pre></div>
+{% endfor %}
+{% endmacro %}
+{% block main %}
+<h1>{{ PROFILES[scan.profile] }} of {% if scan.device_id %}<a href="/devices/{{ scan.device_id }}">{{ scan.label }}</a>{% else %}the whole network{% endif %}</h1>
+<p>{{ ui.scan_status(scan) }} {{ scan.summary }}</p>
+<p class="dim">Started by: {{ scan.cause }}{% if scan.started_at %} · {{ scan.started_at|moment }} · took {{ duration(scan) }}{% endif %}</p>
+{% if scan.command %}<pre class="command">{{ scan.command }}</pre>{% endif %}
+{% for host in hosts %}
+<section>
+  <h2 class="mono">{{ host.ip }}</h2>
+  {{ outputs(host.scripts) }}
+  {% for port in host.ports if port.state == "open" or port.scripts %}
+  <article class="port">
+    <h3><span class="mono">{{ port.number }}/{{ port.proto }}</span> {{ port.state }} · {{ ui.software(port) }}</h3>
+    {{ outputs(port.scripts) }}
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,48 @@
+{% import "_macros.html" as ui %}
+<div id="scans" hx-get="/scans" hx-trigger="every 5s" hx-swap="outerHTML">
+{% set last = status.last_discovery %}
+{% if last and last.status == "failed" %}
+<div class="notice bad" role="alert"><p><strong>Discovery is failing.</strong> {{ last.summary }}</p></div>
+{% endif %}
+{% if paused %}
+<div class="notice"><p><strong>Scheduled scanning is paused.</strong> Only scans you start yourself will run.</p>
+  <form method="post" action="/scans/pause"><button class="primary" name="paused" value="0">Resume</button></form></div>
+{% endif %}
+<section>
+  <div class="section-head">
+    <h2>In progress {% if active %}<span class="count">{{ active|length }}</span>{% endif %}</h2>
+    <div class="buttons">
+      {% if active %}<form method="post" action="/scans/cancel-all"><button class="quiet">Stop all</button></form>{% endif %}
+      {% if not paused %}<form method="post" action="/scans/pause"><button class="quiet" name="paused" value="1">Pause scheduled scanning</button></form>{% endif %}
+    </div>
+  </div>
+  {% if active %}
+  <div class="table"><table>
+    <thead><tr><th>Scan</th><th>Device</th><th>Started by</th><th>Status</th><th>Running for</th><th></th></tr></thead>
+    <tbody>
+    {% for scan in active %}
+    <tr><td>{{ PROFILES[scan.profile] }}</td>
+      <td>{% if scan.device_id %}<a href="/devices/{{ scan.device_id }}">{{ scan.label }}</a>{% else %}Whole network{% endif %}</td>
+      <td>{{ scan.cause }}</td><td>{{ ui.scan_status(scan) }}</td><td>{{ duration(scan) }}</td>
+      <td class="tight">{% if scan.device_id %}<form method="post" action="/scans/{{ scan.id }}/cancel"><button class="quiet">Stop</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="empty">No scans running.</p>{% endif %}
+  {% if owed %}<p class="hint">{{ owed }} offline {{ "device is" if owed == 1 else "devices are" }} due a scan, which starts when {{ "it is" if owed == 1 else "they are" }} next seen.</p>{% endif %}
+</section>
+<section>
+  <h2>Finished</h2>
+  {% if finished %}
+  <div class="table"><table>
+    <thead><tr><th>Scan</th><th>Device</th><th>Result</th><th>Summary</th><th>Took</th><th>Finished</th></tr></thead>
+    <tbody>
+    {% for scan in finished %}
+    <tr><td><a href="/scans/{{ scan.id }}">{{ PROFILES[scan.profile] }}</a></td>
+      <td>{% if scan.device_id %}<a href="/devices/{{ scan.device_id }}">{{ scan.label }}</a>{% else %}Whole network{% endif %}</td>
+      <td>{{ ui.scan_status(scan) }}</td><td>{{ scan.summary }}</td><td>{{ duration(scan) }}</td><td>{{ ui.when(scan.finished_at) }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  <p class="hint">Successful discovery runs are not listed.</p>
+  {% else %}<p class="empty">No finished scans yet.</p>{% endif %}
+</section>
+</div>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanMonitor</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="door">
+<main>
+<h1>LanMonitor</h1>
+{% if error %}<div class="notice bad" role="alert"><p>{{ error }}</p></div>{% endif %}
+<form class="stack panel" method="post" action="/setup">
+  <p>Choose the password for this dashboard.</p>
+  <label>Setup code <input class="mono" name="code" autocomplete="off" required autofocus>
+    <span class="hint">Printed in the application log: <code>docker compose logs lanmonitor</code></span></label>
+  <label>Password <input type="password" name="password" minlength="{{ minimum }}" autocomplete="new-password" required>
+    <span class="hint">At least {{ minimum }} characters.</span></label>
+  <button class="primary">Save and sign in</button>
+</form>
+</main>
+</body>
+</html>

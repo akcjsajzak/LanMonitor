@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Settings · LanMonitor{% endblock %}
+{% block main %}
+<h1>Settings</h1>
+{% if error %}<div class="notice bad" role="alert"><p>{{ error }}</p></div>{% endif %}
+{% if saved %}<div class="notice good" role="status"><p>Saved.</p></div>{% endif %}
+<div class="settings">
+<form class="stack panel" method="post" action="/settings">
+  <h2>Scanning</h2>
+  <label>Subnets <input class="mono" name="subnets" value="{{ values.subnets }}" placeholder="{{ detected|join(' ') or '192.168.1.0/24' }}" autocomplete="off">
+    <span class="hint">{% if detected %}Leave empty to use the detected one: {{ detected|join(", ") }}.{% else %}None detected, so enter yours, for example 192.168.1.0/24.{% endif %}</span></label>
+  <label>Look for devices every <span class="unit"><input type="number" name="discovery_minutes" min="1" max="1440" value="{{ values.discovery_minutes }}" required> minutes</span></label>
+  <label>Nightly port scan at <input type="time" name="nightly_time" value="{{ values.nightly_time }}" required>
+    <span class="hint">Devices that are off at that time are scanned when they next appear.</span></label>
+  <label>Full scan instead, every
+    <select name="weekly_day">{% for day in WEEKDAYS %}<option value="{{ loop.index0 }}"{% if loop.index0|string == values.weekly_day %} selected{% endif %}>{{ day }}</option>{% endfor %}</select>
+    <span class="hint">All 65,535 TCP ports and common UDP ports.</span></label>
+  <label class="check"><input type="checkbox" name="vuln_enabled" value="1"{% if values.vuln_enabled == "1" %} checked{% endif %}> Run vulnerability scripts after the full scan
+    <span class="hint">On every device you have not excluded. Exclude one from its own page.</span></label>
+  <button class="primary">Save</button>
+</form>
+<div>
+<form class="stack panel" method="post" action="/settings/password">
+  <h2>Password</h2>
+  <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+  <label>New password <input type="password" name="password" minlength="{{ minimum }}" autocomplete="new-password" required>
+    <span class="hint">At least {{ minimum }} characters. Signs out your other browsers.</span></label>
+  <button>Change password</button>
+</form>
+<form class="panel" method="post" action="/logout"><button>Sign out</button></form>
+</div>
+</div>
+{% endblock %}

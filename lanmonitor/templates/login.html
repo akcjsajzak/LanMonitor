@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LanMonitor</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="door">
+<main>
+<h1>LanMonitor</h1>
+{% if error %}<div class="notice bad" role="alert"><p>{{ error }}</p></div>{% endif %}
+<form class="stack panel" method="post" action="/login">
+  <label>Password <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+  <button class="primary">Sign in</button>
+</form>
+</main>
+</body>
+</html>
